@@ -1,6 +1,6 @@
 name = "play_lean"
 version = "0.1.0"
-defaultTargets = ["play_lean", "feline"]
+defaultTargets = ["play_lean"]
 
 [[lean_lib]]
 name = "PlayLean"
