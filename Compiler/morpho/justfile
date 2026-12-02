@@ -1,0 +1,36 @@
+# Morpho — Differentiable Field Compiler, E-Graph Optimizer, AArch64 JIT & WebGL2 Studio
+
+default: verify bench
+
+# Run all formal proofs (Lean 4) + differential Rust/ARM64-JIT/V8-WASM tests
+verify: proof test wasm
+
+# Machine-check formal CommRing, Dual-Number AD & E-Graph Rewrite Soundness proofs in Lean 4
+proof:
+    lean --run proofs/MorphoSoundness.lean
+
+# Run differential test suite (Symbolic AD vs Reverse AD vs Finite-Diff vs SSA VM vs ARM64 JIT vs V8 WASM)
+test:
+    cargo test --release
+
+# Compile the Morpho compiler itself to standalone zero-dependency WebAssembly for the WebGL2 Studio
+wasm:
+    cargo build --release --lib --target wasm32-unknown-unknown
+    cp target/wasm32-unknown-unknown/release/morpho.wasm web/morpho_wasm.wasm
+    @ls -lh web/morpho_wasm.wasm
+
+# Benchmark AST DAG vs Unoptimized SSA VM vs E-Graph SSA VM vs Native Apple Silicon ARM64 MAP_JIT
+bench iters="300000":
+    cargo run --release -- bench {{iters}}
+
+# Inspect full compilation report (Symbolic ∇f, E-Graph stats, 3-Address SSA IR & AArch64 Disassembly)
+inspect preset="algebraic_collapse":
+    cargo run --release -- compile {{preset}}
+
+# Raymarch a 3D scene using Native ARM64 MAP_JIT (prints TrueColor preview + saves 960x600 SSAA PPM)
+render preset="twisted_torus" out="morpho_render.ppm":
+    cargo run --release -- render {{preset}} {{out}}
+
+# Launch the interactive WebGL2 3D Raymarching + Dynamic WASM Optimizer Studio
+serve port="8420": wasm
+    cargo run --release -- serve {{port}}

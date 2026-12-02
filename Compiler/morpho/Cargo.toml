@@ -1,0 +1,19 @@
+[package]
+name = "morpho"
+version = "0.1.0"
+edition = "2024"
+description = "Formally Verified Differentiable Implicit-Field Compiler with Equality Saturation (E-Graphs), AArch64 Native JIT, Dynamic WASM JIT, and WebGL2 Studio"
+
+[lib]
+name = "morpho"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "morpho"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+codegen-units = 1

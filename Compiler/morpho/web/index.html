@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MORPHO — Differentiable Field Compiler, E-Graph Optimizer &amp; 3D Raymarching Studio</title>
+  <style>
+    :root {
+      --bg-0: #070b12;
+      --bg-1: #0d1320;
+      --bg-2: #131c2e;
+      --bg-3: #1b2740;
+      --border: #233252;
+      --border-hi: #38bdf8;
+      --text-0: #eef4ff;
+      --text-1: #9eb0cf;
+      --text-2: #64789c;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --coral: #f97316;
+      --violet: #a78bfa;
+      --danger: #f43f5e;
+      --mono: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg-0);
+      color: var(--text-0);
+      font-family: var(--sans);
+      font-size: 13px;
+      overflow: hidden;
+    }
+    .app {
+      display: grid;
+      grid-template-rows: 52px 1fr;
+      height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: var(--bg-1);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      background: linear-gradient(135deg, #38bdf8, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      color: var(--text-1);
+    }
+    .badge-ok {
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.1);
+    }
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    select, button {
+      font-family: var(--sans);
+      font-size: 12px;
+      color: var(--text-0);
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    select:hover, button:hover {
+      border-color: var(--cyan);
+      background: var(--bg-3);
+    }
+    button.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--cyan);
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 350px 1fr 410px;
+      height: calc(100vh - 52px);
+      overflow: hidden;
+    }
+    .pane {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+      min-height: 0;
+    }
+    .pane:last-child { border-right: none; }
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--bg-1);
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text-1);
+    }
+    .editor-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: #080d17;
+    }
+    #codeEditor {
+      flex: 1;
+      width: 100%;
+      resize: none;
+      border: none;
+      outline: none;
+      padding: 12px 14px;
+      background: transparent;
+      color: #e2e8f0;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      tab-size: 2;
+    }
+    #errorBanner {
+      display: none;
+      padding: 8px 12px;
+      background: rgba(244, 63, 94, 0.14);
+      border-top: 1px solid rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--bg-1);
+      border-top: 1px solid var(--border);
+    }
+    .metric-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-2);
+      margin-bottom: 3px;
+    }
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-0);
+    }
+    .metric-sub {
+      font-size: 12px;
+      color: var(--emerald);
+      margin-left: 4px;
+    }
+    .center-stage {
+      display: grid;
+      grid-template-rows: 1.25fr 1fr;
+      height: 100%;
+      min-height: 0;
+      background: var(--bg-0);
+    }
+    .viewport-box {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .viewport-box:last-child { border-bottom: none; }
+    .canvas-host {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      background: #05080f;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud-overlay {
+      position: absolute;
+      bottom: 8px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      font-size: 12px;
+      color: var(--text-1);
+    }
+    .hud-pill {
+      pointer-events: auto;
+      background: rgba(13, 19, 32, 0.84);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tab-bar {
+      display: flex;
+      background: var(--bg-1);
+      border-bottom: 1px solid var(--border);
+      padding: 4px 8px 0;
+      gap: 4px;
+    }
+    .tab-btn {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      border-bottom: none;
+      padding: 6px 10px;
+      background: transparent;
+      color: var(--text-1);
+    }
+    .tab-btn.active {
+      background: var(--bg-0);
+      color: var(--cyan);
+      border-color: var(--border);
+    }
+    .inspector-body {
+      flex: 1;
+      overflow: auto;
+      padding: 12px;
+      background: #070b12;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #cbd5e1;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+    input[type="range"] {
+      accent-color: var(--cyan);
+      width: 82px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <span class="brand-logo">MORPHO STUDIO</span>
+        <span class="badge">Differentiable SDF Compiler · E-Graph Saturation · Dynamic WASM &amp; WebGL2 JIT</span>
+        <span id="statusBadge" class="badge">Loading morpho_wasm.wasm…</span>
+      </div>
+      <div class="controls-bar">
+        <label for="presetSelect" style="color:var(--text-1);font-size:12px;">Preset:</label>
+        <select id="presetSelect"></select>
+        <button id="egraphToggle" class="active" title="Toggle 2-Stage Equality Saturation + FMA Fusion">E-Graph Optimization: ON</button>
+        <span id="fpsBadge" class="badge">60 FPS</span>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Left: Morpho DSL Code Editor & Compiler Telemetry -->
+      <section class="pane">
+        <div class="pane-header">
+          <span>Morpho Differentiable Field Source f(x, y, z, t)</span>
+          <span style="color:var(--text-2);">Auto-compile</span>
+        </div>
+        <div class="editor-wrap">
+          <textarea id="codeEditor" spellcheck="false"></textarea>
+          <div id="errorBanner"></div>
+        </div>
+        <div class="telemetry-grid">
+          <div class="metric-card">
+            <div class="metric-label">Weighted Flop Cost</div>
+            <div class="metric-val"><span id="mCost">—</span><span id="mPct" class="metric-sub"></span></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">AD SSA Instructions</div>
+            <div class="metric-val" id="mSsa">—</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">E-Graph Saturation</div>
+            <div class="metric-val" id="mEgraph">—</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Dynamic .wasm Kernel</div>
+            <div class="metric-val" id="mWasm">—</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Center: 3D WebGL2 Analytical Raymarcher + 2D Dynamic-WASM Optimizer Arena -->
+      <section class="pane">
+        <div class="center-stage">
+          <div class="viewport-box">
+            <div class="pane-header">
+              <span>3D WebGL2 Raymarcher (Drag to Orbit · Scroll to Zoom)</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <select id="normalModeSelect" title="Compare 1-eval Analytical E-Graph ∇f against 6-tap Finite Differences">
+                  <option value="0">Normals: Analytical E-Graph ∇f (1× eval)</option>
+                  <option value="1">Normals: 6-Tap Finite-Diff (6× eval)</option>
+                </select>
+                <select id="shadeModeSelect">
+                  <option value="0">Shading: Studio PBR + Soft Shadow + AO</option>
+                  <option value="1">Shading: Analytical Normal XYZ</option>
+                  <option value="2">Shading: Raymarch Step Heatmap</option>
+                </select>
+                <button id="pauseBtn">Pause t</button>
+              </div>
+            </div>
+            <div class="canvas-host">
+              <canvas id="glCanvas"></canvas>
+              <div class="hud-overlay">
+                <div class="hud-pill"><span id="glInfo">Compiling GLSL 300 ES…</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="viewport-box">
+            <div class="pane-header">
+              <span>2D SDF Contour &amp; Analytical −∇f Optimizer Race (Executed by Runtime-Emitted .wasm JIT!)</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span style="font-weight:400;">z:</span>
+                <input id="zSliceSlider" type="range" min="-1.2" max="1.2" step="0.02" value="0.0" />
+                <button id="ringBtn">Spawn 12-Particle Ring</button>
+                <button id="clearParticlesBtn">Clear</button>
+              </div>
+            </div>
+            <div class="canvas-host">
+              <canvas id="sliceCanvas" style="cursor:crosshair;"></canvas>
+              <div class="hud-overlay">
+                <div class="hud-pill">
+                  <span><span class="dot" style="background:#f97316;"></span>SGD</span>
+                  <span><span class="dot" style="background:#10b981;"></span>Momentum</span>
+                  <span><span class="dot" style="background:#38bdf8;"></span>Adam</span>
+                  <span style="color:var(--text-2);">Click anywhere to drop particles</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Multi-Stage Compiler Inspector -->
+      <section class="pane">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="ssa">SSA IR</button>
+          <button class="tab-btn" data-tab="arm64">AArch64 JIT ASM</button>
+          <button class="tab-btn" data-tab="grad">Symbolic ∇f</button>
+          <button class="tab-btn" data-tab="wasm">GLSL &amp; .wasm Hex</button>
+        </div>
+        <pre id="inspectorPre" class="inspector-body">Initializing Morpho compiler…</pre>
+      </section>
+    </div>
+  </div>
+  <script>
+    const PRESETS = [
+      {
+        id: 'twisted_torus',
+        title: '1. Morphing Twisted Torus & Orbiting Satellite',
+        source: `// Twist domain around Y axis & blend smoothly (C¹ smin) with an orbiting sphere
+let angle = 0.85 * y + 0.4 * sin(t);
+let qx = x * cos(angle) - z * sin(angle);
+let qz = x * sin(angle) + z * cos(angle);
+let torus = length2(length2(qx, qz) - 0.78, y) - 0.24;
+let sat = length3(x - 0.95 * cos(t), y - 0.35 * sin(1.5 * t), z - 0.95 * sin(t)) - 0.32;
+smin(torus, sat, 0.32)`
+      },
+      {
+        id: 'gyroid_cathedral',
+        title: '2. Schoen Gyroid Minimal Surface Cathedral',
+        source: `// Triply-periodic minimal surface smoothly carved (smax) inside a hollow lens
+let k = 3.2;
+let g = abs(sin(k * x) * cos(k * y) + sin(k * y) * cos(k * z) + sin(k * z) * cos(k * x)) / k - 0.055;
+let outer = length3(x, y, z) - 1.28;
+let core_void = 0.42 - length3(x, y, z);
+smax(smax(g, outer, 0.08), core_void, 0.08)`
+      },
+      {
+        id: 'algebraic_collapse',
+        title: '3. E-Graph Algebraic Collapse Stress Benchmark',
+        source: `// Toggle E-Graph ON vs OFF in the top bar to watch ~60% of operations evaporate!
+let one_trig = sin(3.0 * x + y)^2 + cos(3.0 * x + y)^2;
+let zero_cancel = (z - z) * exp(sin(x * y + t));
+let factored = (x * y + x * z) - x * (y + z);
+let wave = 0.12 * diff(sin(2.5 * x) * cos(2.5 * z), x) / 2.5;
+let base_sphere = length3(x * one_trig + zero_cancel, y + factored, z) - 0.85;
+base_sphere + wave`
+      },
+      {
+        id: 'csg_morph',
+        title: '4. Smooth Octahedron-Torus CSG Metamorphosis',
+        source: `fn octa(px, py, pz, s) = (abs(px) + abs(py) + abs(pz) - s) * 0.57735027;
+let morph = 0.5 + 0.5 * sin(0.8 * t);
+let d_oct = octa(x, y, z, 1.25);
+let d_sphere = length3(x, y, z) - 0.92;
+let body = mix(d_oct, d_sphere, morph);
+let ring = length2(length2(x, z) - 0.95, y) - 0.16;
+smin(body, ring, 0.22)`
+      },
+      {
+        id: 'orbital_harmonics',
+        title: '5. Quantum 3d Orbital Harmonic Lobes',
+        source: `let r = length3(x, y, z) + 1e-4;
+let r2 = r^2;
+let d_x2_y2 = abs(x^2 - y^2) / r2;
+let d_z2 = abs(2.0 * z^2 - x^2 - y^2) / (2.0 * r2);
+let lobe = mix(d_x2_y2, d_z2, 0.5 + 0.5 * sin(t));
+r - (0.35 + 1.05 * lobe)`
+      },
+      {
+        id: 'himmelblau',
+        title: '6. Himmelblau 4-Well Landscape (2D Optimizer Arena)',
+        source: `// Click inside the bottom 2D arena to race SGD, Momentum & Adam into the 4 wells!
+let u = 2.1 * x;
+let v = 2.1 * y;
+let well = ((u^2 + v - 11.0)^2 + (u + v^2 - 7.0)^2) * 0.012 - 0.55;
+smax(well + abs(z) - 0.35, length3(x, y, z) - 1.55, 0.12)`
+      }
+    ];
+
+    const state = {
+      morphoExports: null,
+      kernelExports: null,
+      kernelBytes: null,
+      lastReport: null,
+      enableEgraph: true,
+      activeTab: 'ssa',
+      paused: false,
+      timeVal: 0.45,
+      lastFrameTs: performance.now(),
+      fpsAccum: 0,
+      fpsFrames: 0,
+      camYaw: 0.72,
+      camPitch: 0.48,
+      camDist: 3.55,
+      dragging: false,
+      dragX: 0,
+      dragY: 0,
+      zSlice: 0.0,
+      sliceDirty: true,
+      particles: []
+    };
+
+    const utf8Enc = new TextEncoder();
+    const utf8Dec = new TextDecoder();
+
+    // --- WebGL2 Raymarching Host ---
+    const glCanvas = document.getElementById('glCanvas');
+    const gl = glCanvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });
+    let glProg = null;
+    let glVao = null;
+    let glUniforms = {};
+
+    const VERT_SRC = `#version 300 es
+    precision highp float;
+    const vec2 POS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+    void main() {
+      gl_Position = vec4(POS[gl_VertexID], 0.0, 1.0);
+    }`;
+
+    function buildFragSource(glslKernel) {
+      return `#version 300 es
+      precision highp float;
+      uniform vec2 u_res;
+      uniform float u_time;
+      uniform vec3 u_camPos;
+      uniform mat3 u_camMat;
+      uniform int u_normalMode;
+      uniform int u_shadeMode;
+      out vec4 fragColor;
+
+      ${glslKernel}
+
+      vec3 calcNormal(vec3 p, float t) {
+        if (u_normalMode == 0) {
+          vec3 g = morpho_eval(p, t).yzw;
+          float len = max(length(g), 1.0e-8);
+          return g / len;
+        } else {
+          const float e = 0.001;
+          float dx = morpho_eval(p + vec3(e,0,0), t).x - morpho_eval(p - vec3(e,0,0), t).x;
+          float dy = morpho_eval(p + vec3(0,e,0), t).x - morpho_eval(p - vec3(0,e,0), t).x;
+          float dz = morpho_eval(p + vec3(0,0,e), t).x - morpho_eval(p - vec3(0,0,e), t).x;
+          return normalize(vec3(dx, dy, dz));
+        }
+      }
+
+      void main() {
+        vec2 uv = (gl_FragCoord.xy * 2.0 - u_res) / min(u_res.x, u_res.y);
+        vec3 ro = u_camPos;
+        vec3 rd = normalize(u_camMat * vec3(uv * 0.72, 1.0));
+
+        float t = 0.05;
+        bool hit = false;
+        int steps = 0;
+        for (int i = 0; i < 110; i++) {
+          steps = i;
+          vec3 p = ro + rd * t;
+          float d = morpho_eval(p, u_time).x;
+          if (abs(d) < 0.0008) { hit = true; break; }
+          t += d * 0.82;
+          if (t > 9.5) break;
+        }
+
+        float sky = clamp(0.5 * (rd.y + 1.0), 0.0, 1.0);
+        vec3 bg = vec3(0.025, 0.036, 0.068) + sky * vec3(0.05, 0.085, 0.145);
+
+        if (u_shadeMode == 2) {
+          float s = float(steps) / 110.0;
+          vec3 heat = mix(vec3(0.06, 0.18, 0.42), vec3(0.98, 0.36, 0.12), pow(s, 0.75));
+          fragColor = vec4(heat, 1.0);
+          return;
+        }
+
+        vec3 col = bg;
+        if (hit) {
+          vec3 p = ro + rd * t;
+          vec3 n = calcNormal(p, u_time);
+          if (u_shadeMode == 1) {
+            fragColor = vec4(0.5 + 0.5 * n, 1.0);
+            return;
+          }
+          vec3 lightDir = normalize(vec3(0.62, 0.78, 0.48));
+          vec3 fillDir  = normalize(vec3(-0.7, 0.25, -0.5));
+
+          float sh = 1.0;
+          float st = 0.025;
+          for (int j = 0; j < 32; j++) {
+            float sd = morpho_eval(p + lightDir * st, u_time).x;
+            if (sd < 0.0005) { sh = 0.08; break; }
+            sh = min(sh, clamp(10.0 * sd / st, 0.08, 1.0));
+            st += clamp(sd, 0.015, 0.22);
+            if (st > 3.5) break;
+          }
+
+          float occ = 0.0, w = 1.0;
+          for (int k = 1; k <= 5; k++) {
+            float h = 0.045 * float(k);
+            float ad = morpho_eval(p + n * h, u_time).x;
+            occ += max(h - ad, 0.0) * w;
+            w *= 0.65;
+          }
+          float ao = clamp(1.0 - 2.4 * occ, 0.12, 1.0);
+
+          vec3 albedo = vec3(0.26, 0.48, 0.78) + 0.24 * (0.5 + 0.5 * n);
+          float diffKey = max(dot(n, lightDir), 0.0) * sh;
+          float diffFill = max(dot(n, fillDir), 0.0) * 0.28;
+          float amb = (0.5 + 0.5 * n.y) * 0.22;
+          vec3 halfV = normalize(lightDir - rd);
+          float spec = pow(max(dot(n, halfV), 0.0), 42.0) * sh * 0.85;
+          float fres = pow(1.0 - max(dot(n, -rd), 0.0), 4.0) * 0.32;
+
+          col = albedo * ((diffKey * 1.15 + diffFill + amb) * ao)
+              + vec3(spec) + fres * vec3(0.4, 0.65, 1.0);
+          float fog = exp(-0.042 * t * t);
+          col = mix(bg, col, fog);
+        } else if (rd.y < -1.0e-4) {
+          float tp = (-1.28 - ro.y) / rd.y;
+          if (tp > 0.0 && tp < 12.0) {
+            vec3 fp = ro + rd * tp;
+            vec2 g2 = abs(fract(fp.xz * 2.0) - 0.5);
+            float gridLine = smoothstep(0.465, 0.495, max(g2.x, g2.y));
+            float df = morpho_eval(fp, u_time).x;
+            float ripple = pow(0.5 + 0.5 * cos(df * 18.0), 10.0) * 0.38;
+            float fade = exp(-0.085 * tp * tp);
+            vec3 floorCol = vec3(0.04, 0.055, 0.09) + gridLine * vec3(0.07, 0.11, 0.17) + ripple * vec3(0.08, 0.22, 0.35);
+            col = mix(bg, floorCol, fade);
+          }
+        }
+
+        // ACES filmic + sRGB
+        col = max(col, vec3(0.0));
+        col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+        col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+        fragColor = vec4(col, 1.0);
+      }`;
+    }
+
+    function compileShaderProgram(glslKernel) {
+      if (!gl) return;
+      const vs = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vs, VERT_SRC);
+      gl.compileShader(vs);
+
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, buildFragSource(glslKernel));
+      gl.compileShader(fs);
+      if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(fs);
+        document.getElementById('glInfo').textContent = 'GLSL compile error: ' + log;
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        return;
+      }
+
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        document.getElementById('glInfo').textContent = 'GLSL link error';
+        return;
+      }
+
+      if (glProg) gl.deleteProgram(glProg);
+      glProg = prog;
+      if (!glVao) glVao = gl.createVertexArray();
+
+      glUniforms = {
+        res: gl.getUniformLocation(prog, 'u_res'),
+        time: gl.getUniformLocation(prog, 'u_time'),
+        camPos: gl.getUniformLocation(prog, 'u_camPos'),
+        camMat: gl.getUniformLocation(prog, 'u_camMat'),
+        normalMode: gl.getUniformLocation(prog, 'u_normalMode'),
+        shadeMode: gl.getUniformLocation(prog, 'u_shadeMode')
+      };
+      document.getElementById('glInfo').textContent =
+        `WebGL2 Active · ${state.lastReport.metrics.ssa_insts} SSA ops · Analytical ∇f`;
+    }
+
+    // --- Orbit Camera Controls ---
+    glCanvas.addEventListener('pointerdown', (e) => {
+      state.dragging = true;
+      state.dragX = e.clientX;
+      state.dragY = e.clientY;
+      glCanvas.setPointerCapture(e.pointerId);
+    });
+    glCanvas.addEventListener('pointermove', (e) => {
+      if (!state.dragging) return;
+      const dx = e.clientX - state.dragX;
+      const dy = e.clientY - state.dragY;
+      state.dragX = e.clientX;
+      state.dragY = e.clientY;
+      state.camYaw -= dx * 0.008;
+      state.camPitch = Math.max(-1.35, Math.min(1.35, state.camPitch + dy * 0.008));
+    });
+    glCanvas.addEventListener('pointerup', () => { state.dragging = false; });
+    glCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      state.camDist = Math.max(1.4, Math.min(8.0, state.camDist + e.deltaY * 0.003));
+    }, { passive: false });
+
+    // --- 2D Contour & Dynamic-WASM Optimizer Arena ---
+    const sliceCanvas = document.getElementById('sliceCanvas');
+    const sliceCtx = sliceCanvas.getContext('2d');
+    let sliceOffscreen = document.createElement('canvas');
+
+    function evalKernelGrad(x, y, z, t) {
+      if (!state.kernelExports) return [0, 0, 0, 0];
+      state.kernelExports.eval_grad(x, y, z, t);
+      const view = new Float64Array(state.kernelExports.memory.buffer, 0, 4);
+      return [view[0], view[1], view[2], view[3]];
+    }
+
+    function spawnTrio(wx, wy) {
+      state.particles.push({ kind: 'sgd', color: '#f97316', x: wx, y: wy, trail: [[wx, wy]] });
+      state.particles.push({ kind: 'mom', color: '#10b981', x: wx, y: wy, vx: 0, vy: 0, trail: [[wx, wy]] });
+      state.particles.push({ kind: 'adam', color: '#38bdf8', x: wx, y: wy, mx: 0, my: 0, vx: 0, vy: 0, step: 0, trail: [[wx, wy]] });
+      if (state.particles.length > 90) state.particles.splice(0, state.particles.length - 90);
+    }
+
+    function spawnRing12() {
+      state.particles = [];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.25;
+        spawnTrio(1.6 * Math.cos(a), 1.6 * Math.sin(a));
+      }
+    }
+
+    sliceCanvas.addEventListener('click', (e) => {
+      const rect = sliceCanvas.getBoundingClientRect();
+      const aspect = rect.width / Math.max(1, rect.height);
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      const wx = (nx * 2 - 1) * 2.0 * aspect;
+      const wy = (1 - ny * 2) * 2.0;
+      spawnTrio(wx, wy);
+    });
+
+    function renderSliceBackdrop(w, h) {
+      const bw = Math.max(120, Math.floor(w / 2));
+      const bh = Math.max(80, Math.floor(h / 2));
+      sliceOffscreen.width = bw;
+      sliceOffscreen.height = bh;
+      const octx = sliceOffscreen.getContext('2d');
+      const img = octx.createImageData(bw, bh);
+      const aspect = bw / bh;
+      const z = state.zSlice;
+      const t = state.timeVal;
+
+      for (let py = 0; py < bh; py++) {
+        const wy = (1 - (py / bh) * 2) * 2.0;
+        for (let px = 0; px < bw; px++) {
+          const wx = ((px / bw) * 2 - 1) * 2.0 * aspect;
+          const f = state.kernelExports ? state.kernelExports.eval_val(wx, wy, z, t) : 0.0;
+          const band = 0.5 + 0.5 * Math.cos(f * 18.0);
+          const iso0 = Math.exp(-Math.abs(f) * 36.0);
+          const inside = f < 0.0 ? 1.0 : 0.0;
+          const idx = (py * bw + px) * 4;
+          img.data[idx]     = Math.min(255, Math.round(10 + inside * 24 + band * 16 + iso0 * 65));
+          img.data[idx + 1] = Math.min(255, Math.round(16 + inside * 42 + band * 26 + iso0 * 185));
+          img.data[idx + 2] = Math.min(255, Math.round(30 + inside * 58 + band * 38 + iso0 * 215));
+          img.data[idx + 3] = 255;
+        }
+      }
+      octx.putImageData(img, 0, 0);
+    }
+
+    function drawSliceFrame() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.max(1, Math.floor(sliceCanvas.clientWidth * dpr));
+      const ch = Math.max(1, Math.floor(sliceCanvas.clientHeight * dpr));
+      if (sliceCanvas.width !== cw || sliceCanvas.height !== ch) {
+        sliceCanvas.width = cw;
+        sliceCanvas.height = ch;
+        state.sliceDirty = true;
+      }
+      if (!state.paused || state.sliceDirty) {
+        renderSliceBackdrop(cw, ch);
+        state.sliceDirty = false;
+      }
+
+      sliceCtx.drawImage(sliceOffscreen, 0, 0, cw, ch);
+      const aspect = cw / ch;
+
+      // Subtle −∇f quiver arrows across grid
+      if (state.kernelExports) {
+        sliceCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        sliceCtx.lineWidth = 1 * dpr;
+        const cols = 15, rows = 9;
+        for (let r = 1; r < rows; r++) {
+          for (let c = 1; c < cols; c++) {
+            const wx = ((c / cols) * 2 - 1) * 2.0 * aspect;
+            const wy = (1 - (r / rows) * 2) * 2.0;
+            const [, gx, gy] = evalKernelGrad(wx, wy, state.zSlice, state.timeVal);
+            const gn = Math.hypot(gx, gy);
+            if (gn > 1e-5 && Number.isFinite(gn)) {
+              const sx = (c / cols) * cw;
+              const sy = (r / rows) * ch;
+              const len = 8 * dpr;
+              const dx = (-gx / gn) * len;
+              const dy = (gy / gn) * len;
+              sliceCtx.beginPath();
+              sliceCtx.moveTo(sx, sy);
+              sliceCtx.lineTo(sx + dx, sy + dy);
+              sliceCtx.stroke();
+            }
+          }
+        }
+      }
+
+      // Advance & render optimizer particles using the dynamically JIT-compiled WASM kernel!
+      for (const p of state.particles) {
+        if (state.kernelExports && p.trail.length < 130) {
+          const [, gx, gy] = evalKernelGrad(p.x, p.y, state.zSlice, state.timeVal);
+          if (Number.isFinite(gx) && Number.isFinite(gy) && Math.hypot(gx, gy) > 1e-4) {
+            const cgx = Math.max(-8, Math.min(8, gx));
+            const cgy = Math.max(-8, Math.min(8, gy));
+            if (p.kind === 'sgd') {
+              p.x -= 0.032 * cgx;
+              p.y -= 0.032 * cgy;
+            } else if (p.kind === 'mom') {
+              p.vx = 0.84 * p.vx - 0.024 * cgx;
+              p.vy = 0.84 * p.vy - 0.024 * cgy;
+              p.x += p.vx;
+              p.y += p.vy;
+            } else {
+              p.step += 1;
+              p.mx = 0.85 * p.mx + 0.15 * cgx;
+              p.my = 0.85 * p.my + 0.15 * cgy;
+              p.vx = 0.92 * p.vx + 0.08 * cgx * cgx;
+              p.vy = 0.92 * p.vy + 0.08 * cgy * cgy;
+              const mhx = p.mx / (1 - Math.pow(0.85, p.step));
+              const mhy = p.my / (1 - Math.pow(0.85, p.step));
+              const vhx = p.vx / (1 - Math.pow(0.92, p.step));
+              const vhy = p.vy / (1 - Math.pow(0.92, p.step));
+              p.x -= 0.045 * mhx / (Math.sqrt(vhx) + 1e-5);
+              p.y -= 0.045 * mhy / (Math.sqrt(vhy) + 1e-5);
+            }
+            p.trail.push([p.x, p.y]);
+          }
+        }
+
+        sliceCtx.strokeStyle = p.color;
+        sliceCtx.lineWidth = 1.8 * dpr;
+        sliceCtx.beginPath();
+        p.trail.forEach(([tx, ty], i) => {
+          const sx = ((tx / (2.0 * aspect)) + 1) * 0.5 * cw;
+          const sy = (1 - (ty / 2.0)) * 0.5 * ch;
+          if (i === 0) sliceCtx.moveTo(sx, sy); else sliceCtx.lineTo(sx, sy);
+        });
+        sliceCtx.stroke();
+
+        const [lx, ly] = p.trail[p.trail.length - 1];
+        const sx = ((lx / (2.0 * aspect)) + 1) * 0.5 * cw;
+        const sy = (1 - (ly / 2.0)) * 0.5 * ch;
+        sliceCtx.fillStyle = p.color;
+        sliceCtx.beginPath();
+        sliceCtx.arc(sx, sy, 3.2 * dpr, 0, Math.PI * 2);
+        sliceCtx.fill();
+      }
+    }
+
+    // --- Compiler Pipeline Invocation via `morpho_wasm.wasm` ---
+    function formatWasmHex(bytes) {
+      if (!bytes || !bytes.length) return '';
+      const lines = [];
+      lines.push(`; Dynamically Emitted WebAssembly Module (${bytes.length} bytes, magic = \\0asm v1)`);
+      for (let i = 0; i < bytes.length; i += 16) {
+        const slice = bytes.slice(i, i + 16);
+        const hex = Array.from(slice).map(b => b.toString(16).padStart(2, '0')).join(' ');
+        const ascii = Array.from(slice).map(b => (b >= 32 && b <= 126 ? String.fromCharCode(b) : '.')).join('');
+        lines.push(`  ${i.toString(16).padStart(4, '0')}:  ${hex.padEnd(47, ' ')}  |${ascii}|`);
+      }
+      return lines.join('\n');
+    }
+
+    function refreshInspector() {
+      const r = state.lastReport;
+      if (!r) return;
+      const pre = document.getElementById('inspectorPre');
+      if (state.activeTab === 'ssa') {
+        pre.textContent = r.ssa_ir;
+      } else if (state.activeTab === 'arm64') {
+        pre.textContent = r.arm64_asm;
+      } else if (state.activeTab === 'grad') {
+        pre.textContent = [
+          `// Algebraically Simplified Field & Exact Analytical Gradient`,
+          ``,
+          `f(x, y, z, t) =`,
+          `  ${r.expr_pretty}`,
+          ``,
+          `∂f/∂x =`,
+          `  ${r.grad_pretty.df_dx}`,
+          ``,
+          `∂f/∂y =`,
+          `  ${r.grad_pretty.df_dy}`,
+          ``,
+          `∂f/∂z =`,
+          `  ${r.grad_pretty.df_dz}`
+        ].join('\n');
+      } else {
+        pre.textContent = r.glsl_kernel + '\n\n' + formatWasmHex(state.kernelBytes);
+      }
+    }
+
+    async function runCompile(sourceText) {
+      const exp = state.morphoExports;
+      if (!exp) return;
+      const trimmed = sourceText.trim();
+      if (!trimmed) return;
+
+      const srcBytes = utf8Enc.encode(trimmed);
+      const ptr = exp.wasm_alloc(srcBytes.length);
+      new Uint8Array(exp.memory.buffer, ptr, srcBytes.length).set(srcBytes);
+      const status = exp.wasm_compile(ptr, srcBytes.length, state.enableEgraph ? 1 : 0);
+      exp.wasm_dealloc(ptr, srcBytes.length);
+
+      const jsonPtr = exp.wasm_result_json_ptr();
+      const jsonLen = exp.wasm_result_json_len();
+      const jsonStr = utf8Dec.decode(new Uint8Array(exp.memory.buffer, jsonPtr, jsonLen));
+      const parsed = JSON.parse(jsonStr);
+
+      const errBanner = document.getElementById('errorBanner');
+      if (status !== 0 || !parsed.ok) {
+        errBanner.style.display = 'block';
+        errBanner.textContent = parsed.error || 'Compilation error';
+        return;
+      }
+      errBanner.style.display = 'none';
+      state.lastReport = parsed;
+
+      // Instantiate the freshly emitted standalone `.wasm` binary kernel in V8/JSC!
+      const kPtr = exp.wasm_kernel_bytes_ptr();
+      const kLen = exp.wasm_kernel_bytes_len();
+      const kBytes = new Uint8Array(exp.memory.buffer, kPtr, kLen).slice();
+      state.kernelBytes = kBytes;
+
+      const kInst = await WebAssembly.instantiate(kBytes, {
+        math: {
+          sin: Math.sin,
+          cos: Math.cos,
+          exp: Math.exp,
+          ln: Math.log,
+          tanh: Math.tanh,
+          pow: Math.pow
+        }
+      });
+      state.kernelExports = kInst.instance.exports;
+      state.sliceDirty = true;
+
+      // Update Telemetry
+      const m = parsed.metrics;
+      document.getElementById('mCost').textContent = `${m.raw_cost} → ${m.opt_cost}`;
+      document.getElementById('mPct').textContent = m.cost_reduction_pct > 0 ? `(-${m.cost_reduction_pct.toFixed(1)}%)` : '';
+      document.getElementById('mSsa').textContent = `${m.raw_ast_nodes} → ${m.ssa_insts} ops`;
+      document.getElementById('mEgraph').textContent = state.enableEgraph
+        ? `${m.egraph_classes} cls · ${m.egraph_nodes} nds`
+        : 'Bypassed (OFF)';
+      document.getElementById('mWasm').textContent = `${m.wasm_bytes_len} B · JIT Ready`;
+
+      compileShaderProgram(parsed.glsl_kernel);
+      refreshInspector();
+    }
+
+    // --- Main Animation Loop ---
+    function animate(now) {
+      const dt = Math.min(0.1, (now - state.lastFrameTs) * 0.001);
+      state.lastFrameTs = now;
+      if (!state.paused) state.timeVal += dt * 0.85;
+
+      state.fpsAccum += dt;
+      state.fpsFrames += 1;
+      if (state.fpsAccum >= 0.5) {
+        const fps = Math.round(state.fpsFrames / state.fpsAccum);
+        document.getElementById('fpsBadge').textContent = `${fps} FPS`;
+        state.fpsAccum = 0;
+        state.fpsFrames = 0;
+      }
+
+      if (gl && glProg) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.floor(glCanvas.clientWidth * dpr));
+        const h = Math.max(1, Math.floor(glCanvas.clientHeight * dpr));
+        if (glCanvas.width !== w || glCanvas.height !== h) {
+          glCanvas.width = w;
+          glCanvas.height = h;
+        }
+        gl.viewport(0, 0, w, h);
+        gl.useProgram(glProg);
+        gl.bindVertexArray(glVao);
+
+        const cp = Math.cos(state.camPitch), sp = Math.sin(state.camPitch);
+        const cy = Math.cos(state.camYaw), sy = Math.sin(state.camYaw);
+        const camPos = [
+          state.camDist * cp * sy,
+          state.camDist * sp,
+          state.camDist * cp * cy
+        ];
+        // Look-at basis (column-major mat3 for GLSL)
+        const fwdLen = Math.hypot(camPos[0], camPos[1], camPos[2]) || 1;
+        const fx = -camPos[0] / fwdLen, fy = -camPos[1] / fwdLen, fz = -camPos[2] / fwdLen;
+        // right = normalize(cross(fwd, up=[0,1,0])) = normalize([-fz, 0, fx])
+        const rLen = Math.hypot(fz, fx) || 1;
+        const rx = -fz / rLen, ry = 0, rz = fx / rLen;
+        // up = cross(right, fwd)
+        const ux = ry * fz - rz * fy;
+        const uy = rz * fx - rx * fz;
+        const uz = rx * fy - ry * fx;
+
+        gl.uniform2f(glUniforms.res, w, h);
+        gl.uniform1f(glUniforms.time, state.timeVal);
+        gl.uniform3f(glUniforms.camPos, camPos[0], camPos[1], camPos[2]);
+        gl.uniformMatrix3fv(glUniforms.camMat, false, new Float32Array([
+          rx, ry, rz,
+          ux, uy, uz,
+          fx, fy, fz
+        ]));
+        gl.uniform1i(glUniforms.normalMode, parseInt(document.getElementById('normalModeSelect').value, 10));
+        gl.uniform1i(glUniforms.shadeMode, parseInt(document.getElementById('shadeModeSelect').value, 10));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      drawSliceFrame();
+      requestAnimationFrame(animate);
+    }
+
+    // --- UI Wiring & Startup ---
+    const presetSel = document.getElementById('presetSelect');
+    const editor = document.getElementById('codeEditor');
+    PRESETS.forEach((p, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = p.title;
+      presetSel.appendChild(opt);
+    });
+
+    presetSel.addEventListener('change', () => {
+      const p = PRESETS[parseInt(presetSel.value, 10)];
+      editor.value = p.source;
+      spawnRing12();
+      runCompile(editor.value);
+    });
+
+    let debounceTimer = null;
+    editor.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => runCompile(editor.value), 140);
+    });
+    editor.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.value = editor.value.slice(0, start) + '  ' + editor.value.slice(end);
+        editor.selectionStart = editor.selectionEnd = start + 2;
+      }
+    });
+
+    const egBtn = document.getElementById('egraphToggle');
+    egBtn.addEventListener('click', () => {
+      state.enableEgraph = !state.enableEgraph;
+      egBtn.classList.toggle('active', state.enableEgraph);
+      egBtn.textContent = `E-Graph Optimization: ${state.enableEgraph ? 'ON' : 'OFF'}`;
+      runCompile(editor.value);
+    });
+
+    document.getElementById('pauseBtn').addEventListener('click', (e) => {
+      state.paused = !state.paused;
+      e.target.textContent = state.paused ? 'Resume t' : 'Pause t';
+      e.target.classList.toggle('active', state.paused);
+    });
+
+    document.getElementById('zSliceSlider').addEventListener('input', (e) => {
+      state.zSlice = parseFloat(e.target.value);
+      state.sliceDirty = true;
+    });
+    document.getElementById('ringBtn').addEventListener('click', spawnRing12);
+    document.getElementById('clearParticlesBtn').addEventListener('click', () => { state.particles = []; });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeTab = btn.dataset.tab;
+        refreshInspector();
+      });
+    });
+
+    async function boot() {
+      editor.value = PRESETS[0].source;
+      spawnRing12();
+      try {
+        const resp = await fetch('./morpho_wasm.wasm', { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const buf = await resp.arrayBuffer();
+        const wasm = await WebAssembly.instantiate(buf, {});
+        state.morphoExports = wasm.instance.exports;
+
+        const badge = document.getElementById('statusBadge');
+        badge.textContent = 'morpho_wasm.wasm Ready (263 KB)';
+        badge.classList.add('badge-ok');
+
+        await runCompile(editor.value);
+      } catch (err) {
+        document.getElementById('statusBadge').textContent = 'WASM Load Error: ' + err.message;
+      }
+      requestAnimationFrame(animate);
+    }
+
+    boot();
+  </script>
+</body>
+</html>
